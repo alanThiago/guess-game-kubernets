@@ -26,6 +26,15 @@ spec:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/frontend/configmap.yaml") . | sha256sum }}
     spec:
+      initContainers:
+        - name: wait-for-backend-dns
+          image: "{{ .Values.images.frontend.repository }}:{{ .Values.images.frontend.tag }}"
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          command: ["sh", "-c", "until getent hosts backend; do sleep 2; done"]
+          resources:
+{{ toYaml .Values.frontend.initResources | indent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
       containers:
         - name: frontend
           image: "{{ .Values.images.frontend.repository }}:{{ .Values.images.frontend.tag }}"

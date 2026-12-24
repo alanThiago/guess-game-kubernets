@@ -339,6 +339,20 @@ spec:
       annotations:
         checksum/config: 2caa23069105a7ae41f55a881546c77a971f876691f87125d30d9d1bb9ce38de
     spec:
+      initContainers:
+        - name: wait-for-backend-dns
+          image: "pl4gu3/guess-game-frontend:1.0.0"
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "until getent hosts backend; do sleep 2; done"]
+          resources:
+            limits:
+              cpu: 50m
+              memory: 16Mi
+            requests:
+              cpu: 10m
+              memory: 8Mi
+          securityContext:
+            allowPrivilegeEscalation: false
       containers:
         - name: frontend
           image: "pl4gu3/guess-game-frontend:1.0.0"

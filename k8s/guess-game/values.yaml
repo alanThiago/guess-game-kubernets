@@ -63,3 +63,10 @@ frontend:
     limits:
       cpu: 200m
       memory: 128Mi
+  initResources:
+    requests:
+      cpu: 10m
+      memory: 8Mi
+    limits:
+      cpu: 50m
+      memory: 16Mi
