@@ -1,0 +1,107 @@
+# Teste temporário: instala o projeto do zero em Linux x86, seguindo o README.
+name: teste-x86
+
+on:
+  push:
+    branches: [teste-x86]
+
+permissions:
+  contents: read
+
+jobs:
+  instalar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        metodo: [com-helm, sem-helm]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Instala o k3d e mostra o ambiente
+        run: |
+          uname -m
+          test "$(uname -m)" = x86_64
+          curl -fsSL https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | bash
+          docker version --format 'docker {{.Server.Version}}'
+          k3d version
+          kubectl version --client
+          helm version --short
+
+      - name: Clona a main e cria o cluster
+        run: |
+          git clone https://github.com/alanThiago/guess-game-kubernets.git
+          cd guess-game-kubernets
+          git log --oneline -1
+          k3d cluster create guess-game -p "30300:30300@server:0"
+          kubectl config current-context
+          # Limita o nó a 2 CPUs para simular uma máquina mais fraca.
+          docker update --cpus 2 k3d-guess-game-server-0
+
+      - name: Instala com Helm
+        if: matrix.metodo == 'com-helm'
+        working-directory: guess-game-kubernets
+        run: helm install guess-game k8s/guess-game -n guess-game --create-namespace --wait --timeout=10m
+
+      - name: Instala sem Helm
+        if: matrix.metodo == 'sem-helm'
+        working-directory: guess-game-kubernets
+        run: |
+          kubectl create namespace guess-game
+          kubectl apply -n guess-game -f k8s/manifests/guess-game.yaml
+
+      - name: Aguarda os pods e roda o smoke test
+        working-directory: guess-game-kubernets
+        run: |
+          kubectl -n guess-game rollout status statefulset/postgres --timeout=10m
+          kubectl -n guess-game rollout status deployment/backend --timeout=10m
+          kubectl -n guess-game rollout status deployment/frontend --timeout=10m
+          kubectl -n guess-game get pods,svc,hpa,pvc
+          kubectl get nodes -o jsonpath='{.items[0].status.nodeInfo.architecture}{"\n"}'
+          ./scripts/smoke-test.sh
+
+      - name: HPA aumenta os pods com carga
+        working-directory: guess-game-kubernets
+        run: |
+          kubectl apply -f k8s/tests/load-generator.yaml
+          max=0
+          for i in $(seq 1 24); do
+            sleep 15
+            ready=$(kubectl -n guess-game get deployment backend -o jsonpath='{.status.readyReplicas}')
+            ready=${ready:-0}
+            if (( ready > max )); then max=$ready; fi
+            kubectl -n guess-game get hpa backend --no-headers
+            if (( i >= 12 && max > 2 )); then break; fi
+          done
+          kubectl -n guess-game get pods
+          kubectl -n guess-game top pods || true
+          echo "maximo de backends prontos: $max"
+          (( max > 2 ))
+
+      - name: Nenhum container reiniciou
+        run: |
+          reinicios=$(kubectl -n guess-game get pods -o jsonpath='{range .items[*]}{range .status.containerStatuses[*]}{.restartCount}{"\n"}{end}{end}' | awk '{s+=$1} END {print s+0}')
+          echo "reinicios: $reinicios"
+          (( reinicios == 0 ))
+
+      - name: HPA volta a 2 pods sem carga
+        if: ${{ !cancelled() }}
+        working-directory: guess-game-kubernets
+        run: |
+          kubectl delete -f k8s/tests/load-generator.yaml --ignore-not-found
+          for i in $(seq 1 32); do
+            sleep 15
+            total=$(kubectl -n guess-game get deployment backend -o jsonpath='{.status.replicas}')
+            kubectl -n guess-game get hpa backend --no-headers
+            if [[ ${total:-0} == 2 ]]; then echo "voltou a 2 pods"; ./scripts/smoke-test.sh; exit 0; fi
+          done
+          echo "nao voltou a 2 pods"; exit 1
+
+      - name: Diagnóstico em caso de falha
+        if: failure()
+        run: |
+          kubectl -n guess-game get pods,hpa,pvc -o wide || true
+          kubectl -n guess-game get events --sort-by=.lastTimestamp | tail -50 || true
+          kubectl -n guess-game logs deployment/frontend --previous --tail=20 || true
