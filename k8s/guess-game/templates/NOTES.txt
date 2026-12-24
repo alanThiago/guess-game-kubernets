@@ -1,0 +1,9 @@
+A aplicação estará disponível em:
+  http://localhost:{{ .Values.frontend.nodePort }}
+
+Acompanhe a inicialização dos pods:
+  kubectl get pods -n {{ .Release.Namespace }} --watch
+
+Como alternativa, use port-forward:
+  kubectl port-forward -n {{ .Release.Namespace }} service/frontend 8080:80
+  http://localhost:8080

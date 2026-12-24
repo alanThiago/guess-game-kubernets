@@ -1,0 +1,65 @@
+# Imagens publicadas para a aplicação. As tags podem ser trocadas sem editar templates.
+images:
+  backend:
+    repository: pl4gu3/guess-game-backend
+    tag: "1.0.0"
+  frontend:
+    repository: pl4gu3/guess-game-frontend
+    tag: "1.0.0"
+  postgres:
+    repository: postgres
+    tag: "16-alpine"
+  pullPolicy: IfNotPresent
+
+# Credenciais de demonstração do banco. Troque a senha em ambientes reais.
+postgres:
+  database: guessgame
+  username: guess
+  password: guess_secret
+  storage:
+    size: 1Gi
+    # Vazio usa a StorageClass padrão do cluster.
+    storageClassName: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+backend:
+  # Usado apenas quando o HPA está desabilitado.
+  replicas: 2
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  initResources:
+    requests:
+      cpu: 25m
+      memory: 32Mi
+    limits:
+      cpu: 100m
+      memory: 64Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+  scaleDownStabilizationWindowSeconds: 60
+
+frontend:
+  replicas: 2
+  nodePort: 30300
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
