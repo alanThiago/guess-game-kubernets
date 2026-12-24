@@ -30,79 +30,87 @@ StatefulSet postgres (1 pod) ---> PVC / local-path-provisioner
 
 ## Pré-requisitos
 
-São necessários Docker, k3d e kubectl. Helm é necessário somente para a instalação com Helm. Os comandos abaixo seguem a documentação oficial de [Docker](https://docs.docker.com/engine/install/ubuntu/), [k3d](https://k3d.io/stable/), [kubectl](https://kubernetes.io/docs/tasks/tools/) e [Helm](https://helm.sh/docs/intro/install/).
+```bash
+docker version
+k3d version
+kubectl version --client
+helm version
+curl --version
+```
 
-### Linux amd64 (Ubuntu da máquina do curso)
+Instale somente o que faltar. Helm é opcional e só é necessário para a instalação com Helm. Use Git para clonar o repositório e curl para o smoke test.
 
-O instalador de conveniência do Docker é indicado aqui para o ambiente didático, não para produção.
+### Linux amd64 (Debian/Ubuntu)
+
+A máquina do curso já fornece o k3d.
+
+**curl** (o Git e os certificados também são usados no passo a passo):
 
 ```bash
 sudo apt-get update
 sudo apt-get install -y ca-certificates curl git
+```
+
+**Docker Engine** ([instalador oficial](https://get.docker.com), para uso didático):
+
+```bash
 curl -fsSL https://get.docker.com -o get-docker.sh
 sudo sh get-docker.sh
 sudo usermod -aG docker "$USER"
-newgrp docker
+```
 
-curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | bash
+Depois de executar `usermod`, saia da sessão, entre novamente e confirme o acesso com `docker ps`. Se o Docker já estiver instalado, verifique se o serviço está ativo e se o usuário tem acesso.
 
-curl -fsSLo kubectl https://dl.k8s.io/release/v1.36.4/bin/linux/amd64/kubectl
+**k3d** ([documentação oficial](https://k3d.io/stable/)):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | bash
+```
+
+**kubectl** ([documentação oficial](https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/)):
+
+```bash
+curl -fsSLo kubectl "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
 sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
 rm kubectl
+```
 
-# Opcional: necessário apenas para a instalação com Helm.
+O kubectl deve estar a até uma versão minor do servidor Kubernetes. Se a versão estável estiver fora desse intervalo para o k3s indicado por `k3d version`, baixe uma versão compatível seguindo a documentação acima.
+
+**Helm** ([documentação oficial](https://helm.sh/docs/intro/install/)):
+
+```bash
 curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-4
 chmod 700 get_helm.sh
 ./get_helm.sh
 rm get_helm.sh
-
-docker version
-k3d version
-kubectl version --client
-if command -v helm >/dev/null; then helm version; fi
 ```
 
 ### macOS
 
-Instale primeiro o [Homebrew](https://brew.sh/) caso `brew` ainda não exista. O Docker Desktop segue a [documentação oficial para macOS](https://docs.docker.com/desktop/setup/install/mac-install/).
+Se o Docker estiver faltando, siga a [página oficial do Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) e abra o aplicativo antes de executar `docker ps`.
+
+Use o [Homebrew](https://brew.sh/) para instalar as ferramentas que faltarem. Retire da lista o que já tiver e omita `helm` se for instalar sem Helm.
 
 ```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-if [ "$(uname -m)" = arm64 ]; then
-  eval "$(/opt/homebrew/bin/brew shellenv)"
-else
-  eval "$(/usr/local/bin/brew shellenv)"
-fi
-brew install --cask docker
-brew install k3d git
-case "$(uname -m)" in arm64) kubectl_arch=arm64 ;; x86_64) kubectl_arch=amd64 ;; esac
-curl -fsSLo kubectl "https://dl.k8s.io/release/v1.36.4/bin/darwin/${kubectl_arch}/kubectl"
-install -m 0755 kubectl "$(brew --prefix)/bin/kubectl"
-rm kubectl
-# Opcional: necessário apenas para a instalação com Helm.
-brew install helm
-open -a Docker
-
-# Aguarde o Docker Desktop iniciar e então verifique tudo.
-docker version
-k3d version
-kubectl version --client
-if command -v helm >/dev/null; then helm version; fi
+brew install k3d kubectl helm
 ```
 
 ## Instalação com Helm
 
 Use esta opção **ou** a instalação sem Helm, nunca as duas no mesmo cluster.
 
+Na primeira execução, o cluster baixa as imagens, o que pode demorar. Se o cluster estiver em uma VM e o navegador estiver fora dela, acesse `http://IP_DA_VM:30300` com o IP da VM, se a rede permitir. Outra opção é abrir `http://localhost:30300` no navegador dentro da VM. Isso vale para as duas formas de instalação.
+
 ```bash
 git clone https://github.com/alanThiago/guess-game-kubernets.git
 cd guess-game-kubernets
 k3d cluster create guess-game -p "30300:30300@server:0"
 kubectl config current-context
-helm install guess-game k8s/guess-game -n guess-game --create-namespace --wait --timeout=5m
-kubectl -n guess-game rollout status statefulset/postgres --timeout=5m
-kubectl -n guess-game rollout status deployment/backend --timeout=5m
-kubectl -n guess-game rollout status deployment/frontend --timeout=5m
+helm install guess-game k8s/guess-game -n guess-game --create-namespace --wait --timeout=10m
+kubectl -n guess-game rollout status statefulset/postgres --timeout=10m
+kubectl -n guess-game rollout status deployment/backend --timeout=10m
+kubectl -n guess-game rollout status deployment/frontend --timeout=10m
 kubectl -n guess-game get pods,svc,hpa,pvc
 ```
 
@@ -119,9 +127,9 @@ k3d cluster create guess-game -p "30300:30300@server:0"
 kubectl config current-context
 kubectl create namespace guess-game
 kubectl apply -n guess-game -f k8s/manifests/guess-game.yaml
-kubectl -n guess-game rollout status statefulset/postgres --timeout=5m
-kubectl -n guess-game rollout status deployment/backend --timeout=5m
-kubectl -n guess-game rollout status deployment/frontend --timeout=5m
+kubectl -n guess-game rollout status statefulset/postgres --timeout=10m
+kubectl -n guess-game rollout status deployment/backend --timeout=10m
+kubectl -n guess-game rollout status deployment/frontend --timeout=10m
 kubectl -n guess-game get pods,svc,hpa,pvc
 ```
 
@@ -160,7 +168,7 @@ Com a aplicação pronta, gere carga, acompanhe a escala e remova a carga:
 
 ```bash
 kubectl apply -f k8s/tests/load-generator.yaml
-kubectl -n guess-game rollout status deployment/load-generator --timeout=90s
+kubectl -n guess-game rollout status deployment/load-generator --timeout=10m
 kubectl -n guess-game get hpa backend --watch
 ```
 
@@ -181,9 +189,22 @@ O resultado real do teste, incluindo a escala de 2 para 6 réplicas e o retorno 
 
 ## Decisões de design e equivalência com Docker Compose
 
-O frontend, backend e PostgreSQL da unidade 1 continuam separados. Os Services substituem os nomes da rede do Compose; Deployments substituem os containers sem estado; o StatefulSet e o PVC substituem o container e o volume persistente do banco. O NGINX continua sendo a entrada única e encaminha `/api` ao backend sem esse prefixo.
+| Docker Compose | Kubernetes |
+|---|---|
+| Três backends com IP fixo | Deployment `backend`, com réplicas controladas pelo HPA |
+| Upstream do NGINX com os três IPs | NGINX encaminha `/api` ao Service `backend`, removendo o prefixo |
+| Volume `pgdata` | PVC do StatefulSet `postgres` |
+| `.env` | Valores do chart, distribuídos entre ConfigMaps e Secret conforme a configuração |
+| `depends_on` com dependências saudáveis | initContainer aguarda o banco e probes de prontidão controlam o tráfego |
+| `healthcheck` e política de `restart` | Probes verificam a saúde e a liveness aciona o reinício do container |
+| Porta do NGINX publicada no host | Service NodePort `30300` com mapeamento no k3d |
 
-Foram mantidos um cluster local de um server, NodePort fixo `30300`, imagens multi-arquitetura e recursos nativos simples. Não há Ingress nem componentes externos ao chart. Réplicas, probes, initContainer e HPA acrescentam espera, recuperação e escala que o Compose original não oferecia.
+- O Service `backend` distribui o tráfego entre os pods prontos. A lista de pods muda com o HPA, então o NGINX usa o nome estável do Service.
+- A liveness faz um palpite real na partida reservada `healthcheck`. O Flask mantém uma única conexão e não reconecta ao banco. Como `/health` não detecta a perda dessa conexão, o palpite aciona o reinício quando ela deixa de funcionar.
+- O [init.sql](k8s/guess-game/files/init.sql) cria a tabela e a partida reservada na inicialização do banco, evitando uma corrida entre as réplicas do backend.
+- O HPA ajusta o backend de 2 a 6 pods conforme a carga, com alvo de 70% do request de CPU de `100m` por pod.
+- O NodePort `30300` expõe o único ponto de entrada diretamente pelo k3d, dispensando Ingress.
+- O código das aplicações foi preservado, por isso as limitações conhecidas continuam presentes.
 
 ## Configuração
 
@@ -204,7 +225,7 @@ Valores principais de [k8s/guess-game/values.yaml](k8s/guess-game/values.yaml):
 | `autoscaling.targetCPUUtilizationPercentage` | `70` | Alvo de CPU do HPA |
 | `frontend.replicas` | `2` | Réplicas do NGINX |
 | `frontend.nodePort` | `30300` | Porta exposta no nó |
-| `*.resources.requests` / `limits` | veja o arquivo | Reservas e limites usados também no cálculo do HPA |
+| `*.resources.requests` / `limits` | veja o arquivo | Reservas e limites dos containers. O HPA usa somente os requests de CPU do backend como referência |
 
 ## Atualização e rollback
 
@@ -225,7 +246,7 @@ Sem Helm, atualize os valores no chart, regenere `k8s/manifests/guess-game.yaml`
 ## Solução de problemas
 
 - **Porta 30300 ocupada:** descubra e encerre o processo que usa a porta antes de criar o cluster (`sudo lsof -iTCP:30300 -sTCP:LISTEN` no Linux/macOS), ou escolha outra porta do host, mantendo o NodePort: `k3d cluster create guess-game -p "30301:30300@server:0"`; acesse `http://localhost:30301`.
-- **Cluster criado sem o mapeamento:** use `kubectl port-forward -n guess-game service/frontend 8080:80` e acesse `http://localhost:8080`.
+- **Cluster criado sem o mapeamento:** use `kubectl port-forward -n guess-game service/frontend 8080:80` e acesse `http://localhost:8080`. Com o túnel aberto, rode `BASE_URL=http://localhost:8080 ./scripts/smoke-test.sh` em outro terminal, na raiz do repositório.
 - **HPA mostra `<unknown>`:** aguarde o metrics-server e confirme `kubectl top pods -n guess-game` e `kubectl get apiservice v1beta1.metrics.k8s.io`. Pods novos podem levar algum tempo para produzir métricas.
 - **Pods ainda baixando imagens:** acompanhe `kubectl get pods -n guess-game --watch` e inspecione eventos com `kubectl describe pod -n guess-game NOME_DO_POD`. Só acesse depois de `Ready`.
 - **Contexto errado:** execute `kubectl config use-context k3d-guess-game` e confirme com `kubectl config current-context` antes de qualquer alteração.
