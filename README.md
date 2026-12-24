@@ -1,5 +1,7 @@
 # Guess Game no Kubernetes
 
+[![Teste no k3d (x86)](https://github.com/alanThiago/guess-game-kubernets/actions/workflows/k3d-x86.yml/badge.svg?branch=main)](https://github.com/alanThiago/guess-game-kubernets/actions/workflows/k3d-x86.yml)
+
 Jogo de adivinhação com frontend React/NGINX, API Flask e PostgreSQL, implantado em um cluster Kubernetes local com k3d. Depois da instalação, acesse **http://localhost:30300**.
 
 O README original da aplicação está em [docs/APP.md](docs/APP.md). Os testes já executados estão em [docs/TESTES.md](docs/TESTES.md).
