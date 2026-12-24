@@ -4,6 +4,40 @@ Resultados obtidos em 24/12/2026 no cluster k3d `guess-game`, com um server e
 nenhum agent. As saídas abaixo foram resumidas para facilitar a reprodução e
 não contêm logs da aplicação, pois o backend expõe a senha do banco ao iniciar.
 
+## Instalações do zero no macOS
+
+Com clones novos do commit publicado `6e3c66b`, as instalações com e sem Helm
+passaram no smoke test. O teste via port-forward também passou, e o HPA foi de
+2 a 6 réplicas com carga e voltou a 2 após a remoção. O frontend reiniciou durante
+a inicialização nas duas instalações e se recuperou automaticamente.
+
+Em outra instalação com Helm em um cluster novo, os dois pods do frontend
+reiniciaram uma vez. O log anterior confirmou a falha de resolução do upstream
+enquanto o CoreDNS ainda falhava na verificação de prontidão:
+
+```console
+$ kubectl -n guess-game logs deployment/frontend --previous --tail=8
+nginx: [emerg] host not found in upstream "backend" in /etc/nginx/conf.d/default.conf:9
+```
+
+O initContainer `wait-for-backend-dns` usa a própria imagem do frontend e aguarda
+`getent hosts backend` resolver o Service. A espera termina assim que o nome
+resolve, independentemente da prontidão dos pods do backend.
+
+Após a correção, os arquivos locais foram validados em dois clusters novos no
+macOS arm64. Os rollouts do PostgreSQL, backend e frontend concluíram nos dois:
+
+| Instalação | Pods prontos | Reinícios dos containers e initContainers | `./scripts/smoke-test.sh` |
+|---|---:|---:|---|
+| Com Helm | 5/5 | 0 | 7/7 verificações passaram |
+| Sem Helm | 5/5 | 0 | 7/7 verificações passaram |
+
+Antes e depois da correção, os eventos de ambas as instalações registraram
+`Successfully pulled image` para `pl4gu3/guess-game-frontend:1.0.0`,
+`pl4gu3/guess-game-backend:1.0.0` e `postgres:16-alpine`, baixadas do Docker Hub
+sem importação local. A consulta foi
+`kubectl -n guess-game get events --field-selector reason=Pulled`.
+
 ## Smoke test inicial
 
 ```console

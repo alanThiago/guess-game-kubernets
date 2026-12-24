@@ -158,6 +158,7 @@ O smoke test requer `curl` e valida a página, a API e uma partida completa:
 | Secret `postgres` | Guarda nome do banco, usuário e senha | Evita credenciais diretamente nos objetos de workload; os valores padrão são apenas demonstrativos |
 | PVC `data-postgres-0` | Persiste os dados do PostgreSQL (1 GiB por padrão) | Mantém partidas após recriação do pod |
 | initContainer `wait-for-postgres` | Aguarda o banco aceitar conexões antes de iniciar cada backend | O backend abre uma única conexão na inicialização |
+| initContainer `wait-for-backend-dns` | Aguarda o DNS resolver o Service `backend` antes de iniciar o NGINX | Evita falha ao resolver o upstream durante a inicialização do cluster, sem esperar pela prontidão do backend |
 | Probes | Verificam inicialização, prontidão e vida do NGINX, Flask e PostgreSQL | Evitam tráfego prematuro e recuperam containers que perderam a conexão útil |
 
 O k3d/k3s já fornece componentes usados pelo projeto: o **metrics-server** entrega CPU ao HPA e o **local-path-provisioner** atende dinamicamente ao PVC usando a StorageClass padrão.
