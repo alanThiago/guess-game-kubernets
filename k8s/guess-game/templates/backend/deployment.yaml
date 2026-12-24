@@ -36,7 +36,18 @@ spec:
         - name: wait-for-postgres
           image: "{{ .Values.images.postgres.repository }}:{{ .Values.images.postgres.tag }}"
           imagePullPolicy: {{ .Values.images.pullPolicy }}
-          command: ["sh", "-c", "until pg_isready -h postgres -p 5432; do sleep 2; done"]
+          command: ["sh", "-c", 'until pg_isready -h postgres -p 5432 -U "$POSTGRES_USER" -d "$POSTGRES_DB"; do sleep 2; done']
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres
+                  key: username
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: postgres
+                  key: database
           resources:
 {{ toYaml .Values.backend.initResources | indent 12 }}
           securityContext:
@@ -74,12 +85,14 @@ spec:
               path: /health
               port: http
             periodSeconds: 5
+            timeoutSeconds: 3
             failureThreshold: 30
           readinessProbe:
             httpGet:
               path: /health
               port: http
             periodSeconds: 5
+            timeoutSeconds: 3
           # /health não detecta a conexão perdida, pois o backend não reconecta ao banco.
           livenessProbe:
             exec:

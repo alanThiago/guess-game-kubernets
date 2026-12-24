@@ -57,17 +57,20 @@ spec:
 {{ toYaml .Values.postgres.resources | indent 12 }}
           startupProbe:
             exec:
-              command: ["pg_isready", "-h", "127.0.0.1", "-p", "5432"]
+              command: ["sh", "-c", 'pg_isready -h 127.0.0.1 -p 5432 -U "$POSTGRES_USER" -d "$POSTGRES_DB"']
             periodSeconds: 5
+            timeoutSeconds: 5
             failureThreshold: 30
           readinessProbe:
             exec:
-              command: ["pg_isready", "-h", "127.0.0.1", "-p", "5432"]
+              command: ["sh", "-c", 'pg_isready -h 127.0.0.1 -p 5432 -U "$POSTGRES_USER" -d "$POSTGRES_DB"']
             periodSeconds: 5
+            timeoutSeconds: 5
           livenessProbe:
             exec:
-              command: ["pg_isready", "-h", "127.0.0.1", "-p", "5432"]
+              command: ["sh", "-c", 'pg_isready -h 127.0.0.1 -p 5432 -U "$POSTGRES_USER" -d "$POSTGRES_DB"']
             periodSeconds: 10
+            timeoutSeconds: 5
             failureThreshold: 3
           volumeMounts:
             - name: data

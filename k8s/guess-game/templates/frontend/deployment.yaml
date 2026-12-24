@@ -40,11 +40,13 @@ spec:
               path: /nginx-health
               port: http
             periodSeconds: 5
+            timeoutSeconds: 3
           livenessProbe:
             httpGet:
               path: /nginx-health
               port: http
             periodSeconds: 10
+            timeoutSeconds: 3
           volumeMounts:
             - name: nginx-config
               mountPath: /etc/nginx/conf.d
